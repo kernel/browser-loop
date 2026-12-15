@@ -1388,6 +1388,18 @@ describe("BrowserExecutor snapshot rendering", () => {
 		);
 	});
 
+	it("keeps text whose only matching ancestor name is not in the snapshot", async () => {
+		const tree = [
+			ax({ nodeId: "1", role: "RootWebArea", name: "Page", childIds: ["2"] }),
+			{ ...ax({ nodeId: "2", role: "generic", name: "Pricing", parentId: "1", childIds: ["3"] }), ignored: true },
+			ax({ nodeId: "3", role: "StaticText", name: "Pricing", parentId: "2", childIds: ["4"] }),
+			ax({ nodeId: "4", role: "InlineTextBox", name: "Pricing", parentId: "3" }),
+		];
+		const { cdp } = createFakeCdp(tree);
+		const executor = new BrowserExecutor(cdp);
+		expect(await snapshotText(executor)).toBe(['RootWebArea "Page"', '  StaticText "Pricing"'].join("\n"));
+	});
+
 	it("keeps text that differs from its parent name beyond whitespace", async () => {
 		const tree = [
 			ax({ nodeId: "1", role: "RootWebArea", name: "Page", childIds: ["2"] }),
