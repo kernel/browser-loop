@@ -1367,6 +1367,49 @@ describe("BrowserExecutor snapshot rendering", () => {
 		expect(text).toBe(['RootWebArea "Page"', '  heading "Title"', '  link "Docs" [e1]', '  StaticText "Standalone"'].join("\n"));
 		expect(text.split("\n")).toHaveLength(4);
 	});
+
+	it("drops InlineTextBox fragments, blank LineBreaks and text repeating the parent name up to whitespace", async () => {
+		const tree = [
+			ax({ nodeId: "1", role: "RootWebArea", name: "Page", childIds: ["2", "4", "5", "8"] }),
+			ax({ nodeId: "2", role: "StaticText", name: "Fast browsers", parentId: "1", childIds: ["3"] }),
+			ax({ nodeId: "3", role: "InlineTextBox", name: "Fast browsers", parentId: "2" }),
+			ax({ nodeId: "4", role: "LineBreak", name: "\n", parentId: "1" }),
+			ax({ nodeId: "5", role: "StaticText", name: "for agents that wrap", parentId: "1", childIds: ["6", "7"] }),
+			ax({ nodeId: "6", role: "InlineTextBox", name: "for agents ", parentId: "5" }),
+			ax({ nodeId: "7", role: "InlineTextBox", name: "that wrap", parentId: "5" }),
+			ax({ nodeId: "8", role: "link", name: "Jane Doe, Engineer", backendDOMNodeId: 20, parentId: "1", childIds: ["9", "10"] }),
+			ax({ nodeId: "9", role: "StaticText", name: "Jane Doe", parentId: "8" }),
+			ax({ nodeId: "10", role: "StaticText", name: ", Engineer", parentId: "8" }),
+		];
+		const { cdp } = createFakeCdp(tree);
+		const executor = new BrowserExecutor(cdp);
+		expect(await snapshotText(executor)).toBe(
+			['RootWebArea "Page"', '  StaticText "Fast browsers"', '  StaticText "for agents that wrap"', '  link "Jane Doe, Engineer" [e1]'].join("\n"),
+		);
+	});
+
+	it("keeps text whose only matching ancestor name is not in the snapshot", async () => {
+		const tree = [
+			ax({ nodeId: "1", role: "RootWebArea", name: "Page", childIds: ["2"] }),
+			{ ...ax({ nodeId: "2", role: "generic", name: "Pricing", parentId: "1", childIds: ["3"] }), ignored: true },
+			ax({ nodeId: "3", role: "StaticText", name: "Pricing", parentId: "2", childIds: ["4"] }),
+			ax({ nodeId: "4", role: "InlineTextBox", name: "Pricing", parentId: "3" }),
+		];
+		const { cdp } = createFakeCdp(tree);
+		const executor = new BrowserExecutor(cdp);
+		expect(await snapshotText(executor)).toBe(['RootWebArea "Page"', '  StaticText "Pricing"'].join("\n"));
+	});
+
+	it("keeps text that differs from its parent name beyond whitespace", async () => {
+		const tree = [
+			ax({ nodeId: "1", role: "RootWebArea", name: "Page", childIds: ["2"] }),
+			ax({ nodeId: "2", role: "button", name: "Close dialog", backendDOMNodeId: 21, parentId: "1", childIds: ["3"] }),
+			ax({ nodeId: "3", role: "StaticText", name: "Close", parentId: "2" }),
+		];
+		const { cdp } = createFakeCdp(tree);
+		const executor = new BrowserExecutor(cdp);
+		expect(await snapshotText(executor)).toBe(['RootWebArea "Page"', '  button "Close dialog" [e1]', '    StaticText "Close"'].join("\n"));
+	});
 });
 
 describe("BrowserExecutor stale-ref self-healing", () => {

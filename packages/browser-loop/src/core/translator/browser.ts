@@ -677,11 +677,14 @@ export class BrowserExecutor {
 			if (!node) return;
 			const ctx = current.ctx;
 			let childDepth = depth;
+			let childName = parentName;
 			if (!node.ignored) {
 				const rendered = renderObservationNode(node, depth, parentName, ctx, interactiveOnly);
 				if (rendered) {
 					lines.push({ ...rendered, ctx });
 					childDepth = depth + 1;
+					// Only a name the snapshot shows makes child text redundant; an ignored or skipped ancestor's name is never rendered.
+					childName = node.name?.value || parentName;
 				}
 			}
 			if (childDepth > maxDepth) return;
@@ -690,7 +693,6 @@ export class BrowserExecutor {
 				for (const frameRootId of stitch.roots) walk(stitch, frameRootId, childDepth, "");
 				return;
 			}
-			const childName = node.name?.value || parentName;
 			const childIds = node.childIds ?? [];
 			for (let i = 0; i < childIds.length; i += 1) {
 				const run = staticTextRun(current.byId, childIds, i);
