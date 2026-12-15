@@ -147,6 +147,14 @@ export const FRAME_ROLES: ReadonlySet<string> = new Set(["Iframe", "IframePresen
 
 const SKIPPED_ROLES: ReadonlySet<string> = new Set(["none", "generic", "InlineTextBox", "LineBreak", "StaticText"]);
 
+/** Text leaves that add nothing when they repeat the nearest named ancestor. */
+const TEXT_ROLES: ReadonlySet<string> = new Set(["StaticText", "LineBreak"]);
+
+/** Compare text ignoring whitespace, so a merged run like "Jane Doe , Engineer" matches the ancestor name "Jane Doe, Engineer". */
+function sameText(a: string, b: string): boolean {
+	return a.replace(/\s+/g, "") === b.replace(/\s+/g, "");
+}
+
 /** Non-interactive roles that get refs when named, so scroll_to / ref-scoped snapshots can target them. */
 const CONTENT_ROLES: ReadonlySet<string> = new Set([
 	"heading",
@@ -227,7 +235,10 @@ export function renderObservationNode(
 	const interactive = INTERACTIVE_ROLES.has(role);
 	const pointer = node.backendDOMNodeId !== undefined && (ctx.cursorIds?.has(node.backendDOMNodeId) ?? false);
 	if (interactiveOnly && !interactive && !pointer) return undefined;
-	if (role === "StaticText" && name === parentName) return undefined;
+	// Chrome names each InlineTextBox with a layout fragment of its parent StaticText's text, so it only repeats that
+	// text. It is a text node, never an element, so it can't carry a ref or the cursor:pointer state.
+	if (role === "InlineTextBox") return undefined;
+	if (TEXT_ROLES.has(role) && (!/\S/.test(name) || sameText(name, parentName))) return undefined;
 	if (!interactiveOnly && !name && !interactive && !pointer && SKIPPED_ROLES.has(role)) return undefined;
 	let line = `${"  ".repeat(Math.min(depth, 20))}${role || "node"}${name ? ` ${JSON.stringify(name)}` : ""}`;
 	let refNode: AXNode | undefined;
